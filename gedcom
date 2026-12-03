@@ -11269,6 +11269,30 @@ sub is_alive
 	return 1;
 }
 
+# Purpose:      Give the latest year that a GEDCOM date can mean, for
+#               is_alive()'s guesses about when someone was born.
+#
+# Entry:        A date string, such as "3 Mar 1850", "abt 1850", "bef 1850"
+#               or "bet 1840 and 1850", or undef.
+#
+# Exit:         The year, e.g. 1850 for all of those, or undef if there's no
+#               date or it has no latest year ("aft 1850" could be any later
+#               year, so using 1850 could make a living person look dead).
+#
+# Side Effects: None, unless get_year_from_date() complains about the date.
+#
+# Notes:        get_year_from_date() takes the last year in the string, which
+#               for "bet ... and ..." is the later one, as wanted here.
+sub latest_year
+{
+	my $date = $_[0];
+
+	return if((!defined($date)) || ref($date) || ($date !~ /\d/));
+	return if($date =~ /^\s*(aft|after)\b/i);
+
+	return get_year_from_date($date);
+}
+
 # Helper function for logging warnings
 # sub log_warning {
     # my ($person, $message) = @_;
