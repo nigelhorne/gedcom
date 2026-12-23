@@ -486,6 +486,7 @@ if($opts{'d'}) {
 
 my $browser;
 my $cached_browser;
+my $loc_browser;	# For Chronicling America
 
 my $au = Locale::AU->new();
 my $ca_en = Locale::CA->new(lang => 'en');
@@ -525,6 +526,22 @@ if($opts{'w'} || $opts{'B'} || $opts{'M'}) {
 	$cached_browser->env_proxy(1);
 	$cached_browser->conn_cache->total_capacity(undef);
 	$cached_browser->ssl_opts(verify_hostname => 1, SSL_ca_file => Mozilla::CA::SSL_ca_file());
+
+	# loc.gov often takes more than 30 seconds to answer a search,
+	#	and failures must not be cached or they're replayed on every run
+	$loc_browser = LWP::UserAgent::Cached->new(
+		cache_dir => $cache_dir,
+		agent => basename($0),
+		keep_alive => 1,
+		timeout => 120,
+		nocache_if => sub { !$_[0]->is_success() },
+		cachename_spec => {
+			_body => '',
+			_headers => []
+		},
+	);
+	$loc_browser->env_proxy(1);
+	$loc_browser->ssl_opts(verify_hostname => 1, SSL_ca_file => Mozilla::CA::SSL_ca_file());
 
 	$browser = LWP::UserAgent::Throttled->new(agent => basename($0), keep_alive => 1, timeout => 30);
 	$browser->env_proxy(1);
@@ -2459,7 +2476,7 @@ sub print_person
 	}
 
 	if($opts{'w'} && $firstname && $lastname) {
-		my %chronicling_params = ( ua => $cached_browser );
+		my %chronicling_params = ( ua => $loc_browser );
 		if($dateofbirth && ($dateofbirth =~ /(\d{4})$/)) {
 			if($1 <= 1789) {
 				$chronicling_params{'date_of_birth'} = 1789;
@@ -3141,7 +3158,7 @@ sub print_person
 			$phrase->append("[$_]") foreach(sort @deathcitations);
 
 			# Spouse died on the same day, e.g. in an accident or a disaster
-			if((!$dateofbirth) || ($dateofdeath ne $dateofbirth)) {
+			if($dateofdeath && ((!$dateofbirth) || ($dateofdeath ne $dateofbirth))) {
 				if(my $str = spouse_death_string({ person => $person, spouses => \@spouses, date => $dateofdeath, static => 1 })) {
 					$bio .= $str;
 					$phrase->append(spouse_death_string({ person => $person, spouses => \@spouses, date => $dateofdeath }));
