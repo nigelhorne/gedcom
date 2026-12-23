@@ -163,7 +163,7 @@ cmp_deeply($foo,
 				}
 			 }
 	       ], 'funeral' => {
-			  'date' => 'April 19',
+			  'date' => 'Thursday, April 19th, 2007',
 			  'time' => '11am',
 			  'location' => 'St. Luke\'s United Church, Tantallon NS',
 		}

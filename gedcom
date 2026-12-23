@@ -3159,9 +3159,9 @@ sub print_person
 
 			# Spouse died on the same day, e.g. in an accident or a disaster
 			if($dateofdeath && ((!$dateofbirth) || ($dateofdeath ne $dateofbirth))) {
-				if(my $str = spouse_death_string({ person => $person, spouses => \@spouses, date => $dateofdeath, static => 1 })) {
+				if(my $str = spouse_death_string({ person => $person, spouses => \@spouses, date => $dateofdeath })) {
 					$bio .= $str;
-					$phrase->append(spouse_death_string({ person => $person, spouses => \@spouses, date => $dateofdeath }));
+					$phrase->append($str);
 				}
 			}
 
@@ -7247,8 +7247,8 @@ sub print_person
 						$parse_tree->{'cremation'}->{'date'} = year({ date => $dateofcremation });
 					}
 					# Before the funeral, so that "the same place" can't be read as the funeral's place
-					if(same_cemetery_string({ person => $person, static => 1 })) {
-						$phrase->append(same_cemetery_string({ person => $person }));
+					if(my $str = same_cemetery_string({ person => $person })) {
+						$phrase->append($str);
 					}
 					if(defined($record)) {
 						# Prefer burial date, but use funeral if that is available instead
@@ -7275,9 +7275,6 @@ sub print_person
 						# Funeral record, but no burial or cremation
 						$phrase->append(" ($weather)");
 						$parse_tree->{$type}->{'weather'} = $weather;
-					}
-					if(same_cemetery_string({ person => $person, static => 1 })) {
-						$phrase->append(same_cemetery_string({ person => $person }));
 					}
 					if($record && (my $n = notes({ record => $record, paragraph => 0 }))) {
 						$n =~ s/\.$//;
@@ -7319,8 +7316,8 @@ sub print_person
 						place({ person => $person, record => $burial, places_printed => \%places_printed, there => $placeofmarriage })
 					);
 				}
-				if((!$dateofburial) && same_cemetery_string({ person => $person, static => 1 })) {
-					$phrase->append(same_cemetery_string({ person => $person }));
+				if((!$dateofburial) && (my $str = same_cemetery_string({ person => $person }))) {
+					$phrase->append($str);
 				}
 			} elsif($dateofdeath || $placeofdeath) {
 				if(!$diedathome) {
@@ -7549,8 +7546,8 @@ sub print_person
 					}
 					$parse_tree->{'burial'}->{'there'} = 1;
 					$parse_tree->{'burial'}->{'place'} = $burial->address();
-					if(same_cemetery_string({ person => $person, static => 1 })) {
-						$phrase->append(same_cemetery_string({ person => $person }));
+					if(my $str = same_cemetery_string({ person => $person })) {
+						$phrase->append($str);
 					}
 				} elsif(my $b = place($opts)) {
 					if($diedathome) {
@@ -7603,8 +7600,8 @@ sub print_person
 						$parse_tree->{$type}->{'weather'} = $weather;
 						$phrase->append(" ($weather)");
 					}
-					if(same_cemetery_string({ person => $person, static => 1 })) {
-						$phrase->append(same_cemetery_string({ person => $person }));
+					if(my $str = same_cemetery_string({ person => $person })) {
+						$phrase->append($str);
 					}
 				}
 				append_notes({ phrase => $phrase, record => ($burial // $cremation // $funeral), paragraph => 0 });
@@ -10770,7 +10767,6 @@ sub sibling_baptism_string
 #	the person's spouses died on the given date, otherwise return ''
 # Only full dates (day, month and year) are compared, to avoid false positives
 #	when only the year or month is known
-# Set 'static' to link to the static site's pages rather than the dynamic site's
 sub spouse_death_string
 {
 	my $params = Params::Get::get_params(undef, \@_);
@@ -10794,12 +10790,6 @@ sub spouse_death_string
 	my @spouses;
 	foreach my $spouse(@onsameday) {
 		my $name = given_names($spouse) || $spouse->as_string();
-		if($opts{'l'} || !is_alive($spouse)) {
-			my $href = $params->{'static'} ?
-				make_filename_from_person(person => $spouse) :
-				('?page=people&entry=' . $spouse->xref());
-			$name = "<a href=\"$href\">$name</a>";
-		}
 
 		# Use the spouse's sex rather than assuming it's the opposite of the person's
 		my $relationship = ($spouse->sex() eq 'F') ? 'wife' : 'husband';
@@ -10900,7 +10890,6 @@ sub close_relatives
 # Return a phrase such as ", the same place as his wife, Mary Smith, who was also buried there"
 #	when one or more of the person's close relatives were buried or cremated in the
 #	same cemetery as the person, otherwise return ''
-# Set 'static' to link to the static site's pages rather than the dynamic site's
 sub same_cemetery_string
 {
 	my $params = Params::Get::get_params(undef, \@_);
@@ -10917,10 +10906,7 @@ sub same_cemetery_string
 		my $theirs = cemetery_of($relative) or next;
 		next if(lc($theirs->{'name'}) ne lc($cemetery->{'name'}));
 
-		my $href = $params->{'static'} ?
-			make_filename_from_person(person => $relative) :
-			('?page=people&entry=' . $relative->xref());
-		my $name = '<a href="' . $href . '">' . $relative->as_string() . '</a>';
+		my $name = $relative->as_string();
 
 		my $possessive;
 		if($language eq 'French') {
@@ -13948,6 +13934,7 @@ sisters::sisters
 son::son
 sons::sons
 the same day as::the same day as
+the same place as::the same place as
 the husband::the husband
 the wife::the wife
 they::they
@@ -13964,6 +13951,11 @@ was born::was born
 was living::was living
 was married to::was married to
 when::when
+who was also buried there::who was also buried there
+who was also cremated there::who was also cremated there
+who were also buried there::who were also buried there
+who were also cremated there::who were also cremated there
+who were also laid to rest there::who were also laid to rest there
 wife::wife
 with::with
 with %s::with %s
@@ -14047,6 +14039,7 @@ son::fils
 today::aujourd'hui
 tomorrow::demain
 the same day as::le même jour comme
+the same place as::au même endroit que
 the husband::le marie
 the wife::la femme
 they:M:ils
@@ -14065,6 +14058,13 @@ was living::habitait
 was married to:M:a été marié à
 was married to:F:a été mariée à
 when::lorsque
+who was also buried there:M:qui y a aussi été inhumé
+who was also buried there:F:qui y a aussi été inhumée
+who was also cremated there:M:qui y a aussi été incinéré
+who was also cremated there:F:qui y a aussi été incinérée
+who were also buried there::qui y ont aussi été inhumés
+who were also cremated there::qui y ont aussi été incinérés
+who were also laid to rest there::qui y reposent aussi
 wife::femme
 with::avec
 with %s::avec %s
@@ -14135,6 +14135,7 @@ son::Sohn
 sons::Söhne
 the head of household::der Haushaltsvorstand
 the same day as::die gleichen Tag als
+the same place as::am selben Ort wie
 times::fache
 the husband::der Mann
 the wife::die Frau
@@ -14146,6 +14147,13 @@ was::war
 was born::wurde geboren
 was married to %s::war mit %s verheiratet
 when::wenn
+who was also buried there:M:der dort ebenfalls begraben wurde
+who was also buried there:F:die dort ebenfalls begraben wurde
+who was also cremated there:M:der dort ebenfalls eingeäschert wurde
+who was also cremated there:F:die dort ebenfalls eingeäschert wurde
+who were also buried there::die dort ebenfalls begraben wurden
+who were also cremated there::die dort ebenfalls eingeäschert wurden
+who were also laid to rest there::die dort ebenfalls ruhen
 wife::Frau
 with::mit
 with %s::mit %s
